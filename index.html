@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ERP RT 04 DIGITAL PRO</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #0984e3; --secondary: #6c5ce7; --success: #00b894;
+            --danger: #d63031; --warning: #f1c40f; --dark: #2d3436; --bg: #f1f2f6;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); color: var(--dark); padding-bottom: 80px; }
+        
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white; padding: 20px; text-align: center;
+            border-bottom-left-radius: 25px; border-bottom-right-radius: 25px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .container { padding: 15px; max-width: 800px; margin: auto; }
+        .card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        h2 { font-size: 1.1rem; margin-top: 0; border-left: 4px solid var(--primary); padding-left: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+        /* Form & Input */
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.8rem; font-weight: bold; margin-bottom: 5px; color: #636e72; }
+        input, select, textarea { width: 100%; padding: 12px; border: 1px solid #dfe6e9; border-radius: 10px; font-size: 16px; box-sizing: border-box; }
+
+        /* Buttons */
+        .btn { padding: 12px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary { background: var(--primary); }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        
+        /* Badge Status */
+        .badge { padding: 5px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: bold; color: white; }
+        .bg-lunas { background: var(--success); }
+        .bg-belum { background: var(--danger); }
+
+        /* Table */
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f9f9f9; color: #636e72; }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed; bottom: 0; width: 100%; background: white;
+            display: flex; justify-content: space-around; padding: 10px 0;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 1000;
+        }
+        .nav-item { border: none; background: none; color: #b2bec3; font-size: 9px; cursor: pointer; flex: 1; transition: 0.3s; }
+        .nav-item i { display: block; font-size: 18px; margin-bottom: 3px; }
+        .nav-item.active { color: var(--primary); transform: translateY(-5px); }
+
+        section { display: none; }
+        section.active { display: block; animation: fadeInUp 0.4s; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; }
+    </style>
+</head>
+<body>
+
+<div id="loader"><i class="fas fa-circle-notch fa-spin fa-3x" style="color: var(--primary);"></i></div>
+
+<header>
+    <h1 style="margin:0; font-size: 1.2rem;">RT 04 DIGITAL CLOUD</h1>
+    <div id="currentMonthLabel" style="font-size: 0.8rem; opacity: 0.9;"></div>
+</header>
+
+<div class="container">
+    
+    <section id="sec-dash" class="active">
+        <div class="card">
+            <h2>Ringkasan Statistik</h2>
+            <div style="height: 220px;"><canvas id="chartWarga"></canvas></div>
+        </div>
+        <div class="card">
+            <h2>Arus Kas (Rp)</h2>
+            <div style="height: 220px;"><canvas id="chartKeuangan"></canvas></div>
+        </div>
+    </section>
+
+    <section id="sec-warga">
+        <div class="card">
+            <h2>Input Data Warga</h2>
+            <div class="form-group"><label>Nama</label><input type="text" id="wNama"></div>
+            <div class="form-group"><label>Alamat</label><input type="text" id="wAlamat"></div>
+            <div class="form-group"><label>Status</label><select id="wStatus"><option>Pemilik</option><option>Kontrak</option></select></div>
+            <div class="form-group"><label>No Telpon</label><input type="number" id="wTelp"></div>
+            <button class="btn btn-primary" onclick="pushData('warga')">Simpan Warga</button>
+            <div style="margin-top: 15px; border-top: 1px dotted #ccc; padding-top: 10px;">
+                <label>Impor Excel Warga</label>
+                <input type="file" accept=".xlsx" onchange="importExcel(this)">
+            </div>
+        </div>
+        <div class="card table-wrapper">
+            <table id="tableWarga">
+                <thead><tr><th>Nama</th><th>Rumah</th><th>Aksi</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="sec-cek">
+        <div class="card">
+            <h2>Cek Status Pembayaran 
+                <select id="filterBulan" onchange="renderAll()" style="width: auto; font-size: 0.7rem; padding: 5px;">
+                    </select>
+            </h2>
+            <div class="table-wrapper">
+                <table id="tableCekStatus">
+                    <thead><tr><th>Nama</th><th>Alamat</th><th>Status</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <button class="btn btn-primary" style="margin-top:10px; background: #2d3436; font-size: 0.8rem;" onclick="exportExcel('cek_status')">Download Laporan Status</button>
+        </div>
+    </section>
+
+    <section id="sec-ipl">
+        <div class="card">
+            <h2>Input Pembayaran</h2>
+            <div class="form-group"><label>Pilih Warga</label><select id="iplSelectWarga"></select></div>
+            <div class="form-group"><label>Biaya IPL (Rp)</label><input type="number" id="iplBiaya" value="150000"></div>
+            <div class="form-group"><label>Bulan (Format: MM-YYYY)</label><input type="month" id="iplBulan"></div>
+            <button class="btn btn-success" onclick="pushData('pembayaran')">Simpan Pembayaran</button>
+        </div>
+        <div class="card table-wrapper">
+            <table id="tableIPL">
+                <thead><tr><th>Nama</th><th>Bulan</th><th>Rp</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="sec-kas">
+        <div class="card">
+            <h2>Pengeluaran Kas</h2>
+            <div class="form-group"><label>Kategori</label>
+                <select id="kasJenis"><option>Lampu</option><option>CCTV</option><option>Token</option><option>Lainnya</option></select>
+            </div>
+            <div class="form-group"><label>Nominal</label><input type="number" id="kasNominal"></div>
+            <div class="form-group"><label>Keterangan</label><textarea id="kasKet"></textarea></div>
+            <button class="btn btn-danger" onclick="pushData('kas')">Simpan Pengeluaran</button>
+        </div>
+        <div class="card table-wrapper">
+            <table id="tableKas">
+                <thead><tr><th>Keperluan</th><th>Rp</th><th>Aksi</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+<nav class="bottom-nav">
+    <button class="nav-item active" onclick="nav(this, 'sec-dash')"><i class="fas fa-home"></i>Dash</button>
+    <button class="nav-item" onclick="nav(this, 'sec-warga')"><i class="fas fa-users"></i>Warga</button>
+    <button class="nav-item" onclick="nav(this, 'sec-cek')"><i class="fas fa-tasks"></i>Cek Status</button>
+    <button class="nav-item" onclick="nav(this, 'sec-ipl')"><i class="fas fa-wallet"></i>Bayar</button>
+    <button class="nav-item" onclick="nav(this, 'sec-kas')"><i class="fas fa-shopping-cart"></i>Kas</button>
+</nav>
+
+<script>
+    // --- KONFIGURASI ---
+    const CONFIG = {
+        BIN_ID: '698a618e43b1c97be972975b', // Ganti dengan BIN ID Anda
+        MASTER_KEY: '$2a$10$cTSC16Mb5YGQgZIsuhGCOOeRbQx/P7HgIKFmnX7rng42.j7YZQYeq' // Ganti dengan Master Key Anda
+    };
+
+    let db = { warga: [], pembayaran: [], kas: [], komplain: [] };
+    let charts = {};
+
+    // --- INISIALISASI ---
+    function init() {
+        const now = new Date();
+        const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        document.getElementById('currentMonthLabel').innerText = `Periode: ${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+        
+        // Isi Filter Bulan
+        const filter = document.getElementById('filterBulan');
+        const currentVal = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+        filter.innerHTML = `<option value="${currentVal}">Bulan Ini</option>`;
+        
+        syncCloud('get');
+    }
+
+    // --- NAVIGASI ---
+    function nav(el, id) {
+        document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    // --- CLOUD ENGINE ---
+    async function syncCloud(action = 'get') {
+        showLoader(true);
+        try {
+            if (action === 'get') {
+                const res = await fetch(`https://api.jsonbin.io/v3/b/${CONFIG.BIN_ID}/latest`, {
+                    headers: { 'X-Master-Key': CONFIG.MASTER_KEY }
+                });
+                const result = await res.json();
+                db = result.record;
+            } else {
+                await fetch(`https://api.jsonbin.io/v3/b/${CONFIG.BIN_ID}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-Master-Key': CONFIG.MASTER_KEY },
+                    body: JSON.stringify(db)
+                });
+            }
+            renderAll();
+        } catch (e) { console.error(e); }
+        showLoader(false);
+    }
+
+    function pushData(type) {
+        let entry = { id: Date.now() };
+        if (type === 'warga') entry = { ...entry, nama: v('wNama'), alamat: v('wAlamat'), status: v('wStatus'), telp: v('wTelp') };
+        if (type === 'pembayaran') entry = { ...entry, nama: v('iplSelectWarga'), biaya: v('iplBiaya'), bulan: v('iplBulan') };
+        if (type === 'kas') entry = { ...entry, jenis: v('kasJenis'), nominal: v('kasNominal'), ket: v('kasKet') };
+        
+        db[type].push(entry);
+        syncCloud('put');
+        document.querySelectorAll('input, textarea').forEach(i => i.value = '');
+    }
+
+    function renderAll() {
+        // Table Warga
+        document.querySelector('#tableWarga tbody').innerHTML = db.warga.map(w => `<tr><td>${w.nama}</td><td>${w.alamat}</td><td><i class="fas fa-trash" onclick="deleteData('warga',${w.id})"></i></td></tr>`).join('');
+        document.getElementById('iplSelectWarga').innerHTML = db.warga.map(w => `<option value="${w.nama}">${w.nama}</option>`).join('');
+
+        // Menu Cek Status Pembayaran (Logic Perbandingan)
+        const filterBulan = document.getElementById('filterBulan').value; // format: YYYY-MM
+        const listSudahBayar = db.pembayaran.filter(p => p.bulan === filterBulan).map(p => p.nama);
+
+        document.querySelector('#tableCekStatus tbody').innerHTML = db.warga.map(w => {
+            const isLunas = listSudahBayar.includes(w.nama);
+            return `<tr>
+                <td>${w.nama}</td>
+                <td>${w.alamat}</td>
+                <td><span class="badge ${isLunas ? 'bg-lunas' : 'bg-belum'}">${isLunas ? 'LUNAS' : 'BELUM BAYAR'}</span></td>
+            </tr>`;
+        }).join('');
+
+        // Table IPL & Kas
+        document.querySelector('#tableIPL tbody').innerHTML = db.pembayaran.map(p => `<tr><td>${p.nama}</td><td>${p.bulan}</td><td>${Number(p.biaya).toLocaleString()}</td></tr>`).join('');
+        document.querySelector('#tableKas tbody').innerHTML = db.kas.map(k => `<tr><td>${k.jenis}</td><td>${Number(k.nominal).toLocaleString()}</td><td><i class="fas fa-trash" onclick="deleteData('kas',${k.id})"></i></td></tr>`).join('');
+
+        renderCharts();
+    }
+
+    function renderCharts() {
+        const ctxW = document.getElementById('chartWarga').getContext('2d');
+        const ctxK = document.getElementById('chartKeuangan').getContext('2d');
+        if(charts.w) charts.w.destroy(); if(charts.k) charts.k.destroy();
+
+        const filterBulan = document.getElementById('filterBulan').value;
+        const lunasCount = db.pembayaran.filter(p => p.bulan === filterBulan).length;
+        
+        charts.w = new Chart(ctxW, {
+            type: 'doughnut',
+            data: { labels: ['Lunas', 'Belum'], datasets: [{ data: [lunasCount, db.warga.length - lunasCount], backgroundColor: ['#00b894', '#ee5253'] }] },
+            options: { maintainAspectRatio: false }
+        });
+
+        const totalIPL = db.pembayaran.reduce((a, b) => a + Number(b.biaya), 0);
+        const totalKas = db.kas.reduce((a, b) => a + Number(b.nominal), 0);
+        charts.k = new Chart(ctxK, {
+            type: 'bar',
+            data: { labels: ['Masuk', 'Keluar'], datasets: [{ label: 'Saldo', data: [totalIPL, totalKas], backgroundColor: ['#0984e3', '#d63031'] }] },
+            options: { maintainAspectRatio: false }
+        });
+    }
+
+    function exportExcel(type) {
+        let dataToExport = db.pembayaran;
+        if(type === 'cek_status') {
+            const filterBulan = document.getElementById('filterBulan').value;
+            const listSudahBayar = db.pembayaran.filter(p => p.bulan === filterBulan).map(p => p.nama);
+            dataToExport = db.warga.map(w => ({ Nama: w.nama, Alamat: w.alamat, Status: listSudahBayar.includes(w.nama) ? 'SUDAH BAYAR' : 'BELUM BAYAR' }));
+        }
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Laporan");
+        XLSX.writeFile(wb, `RT04_${type}.xlsx`);
+    }
+
+    function importExcel(input) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array'});
+            const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+            db.warga = [...db.warga, ...json.map(x => ({ ...x, id: Date.now()+Math.random() }))];
+            syncCloud('put');
+        };
+        reader.readAsArrayBuffer(input.files[0]);
+    }
+
+    function deleteData(type, id) { if(confirm("Hapus?")) { db[type] = db[type].filter(x => x.id !== id); syncCloud('put'); } }
+    const v = (id) => document.getElementById(id).value;
+    const showLoader = (s) => document.getElementById('loader').style.display = s ? 'flex' : 'none';
+
+    init();
+</script>
+</body>
+</html>
